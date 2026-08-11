@@ -8,7 +8,12 @@ export async function POST(request: NextRequest) {
     if (!["page-view", "link-click", "share"].includes(input.type)) {
       return NextResponse.json({ error: "Invalid event type" }, { status: 400 });
     }
-    if (!input.pageSlug || !(await linkStore.getPage(input.pageSlug))) {
+    if (!input.pageSlug) {
+      return NextResponse.json({ error: "Unknown page slug" }, { status: 400 });
+    }
+    try {
+      await linkStore.getEnabledLinks(input.pageSlug);
+    } catch {
       return NextResponse.json({ error: "Unknown page slug" }, { status: 400 });
     }
     if (

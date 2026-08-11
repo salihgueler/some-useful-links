@@ -5,6 +5,14 @@ npm-debug.log*
 .DS_Store
 *.tsbuildinfo
 
+# AWS Blocks generated and runtime artifacts.
+/.blocks/
+/.blocks-sandbox/
+/.bb-data/
+cdk.out/
+aws-blocks/client.js
+aws-blocks/blocks.spec.json
+
 # Local mock runtime files are ephemeral; seed-data.json remains source-controlled.
 src/lib/services/local/data/analytics.json
 src/lib/services/local/data/visits.json

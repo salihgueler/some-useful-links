@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AdminAccountMenu } from "@/components/admin/AdminAccountMenu";
 import { AdminPageSwitcher } from "@/components/layout/AdminPageSwitcher";
 import { LogoMark } from "@/components/layout/LogoMark";
 import { NavTabs } from "@/components/layout/NavTabs";
@@ -19,7 +20,7 @@ export default async function PageAdminLayout({
     linkStore.getPage(slug),
     linkStore.getPages(),
   ]);
-  if (!page) notFound();
+  if (!page || !pages.some((candidate) => candidate.slug === slug)) notFound();
   const livePath = slug === "home" ? "/" : `/${slug}`;
 
   return (
@@ -35,7 +36,7 @@ export default async function PageAdminLayout({
           <Link href={livePath} target="_blank">
             View live page
           </Link>
-          <span aria-label="Signed in as MS">MS</span>
+          <AdminAccountMenu />
         </div>
       </header>
       <main className="admin-main">{children}</main>

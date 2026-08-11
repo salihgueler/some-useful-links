@@ -11,18 +11,21 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const page = await linkStore.getPage(slug);
-  if (!page) return {};
-  return {
-    title: page.meta.title,
-    description: page.meta.subtitle,
-    alternates: { canonical: page.meta.url },
-    openGraph: {
+  try {
+    const page = await linkStore.getEnabledLinks(slug);
+    return {
       title: page.meta.title,
       description: page.meta.subtitle,
-      url: page.meta.url,
-    },
-  };
+      alternates: { canonical: page.meta.url },
+      openGraph: {
+        title: page.meta.title,
+        description: page.meta.subtitle,
+        url: page.meta.url,
+      },
+    };
+  } catch {
+    return {};
+  }
 }
 
 export default async function SlugPage({
@@ -31,8 +34,10 @@ export default async function SlugPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const page = await linkStore.getPage(slug);
-  if (!page) notFound();
-  const visiblePage = await linkStore.getEnabledLinks(slug);
-  return <PublicLinkPage page={visiblePage} />;
+  try {
+    const page = await linkStore.getEnabledLinks(slug);
+    return <PublicLinkPage page={page} />;
+  } catch {
+    notFound();
+  }
 }

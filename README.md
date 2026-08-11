@@ -1,7 +1,8 @@
 # Some Useful Links
 
-A local-first, multi-page LinkTree-style Next.js application. Every page has
-its own slug, links, appearance, analytics, public share card, and admin tools.
+A multi-page LinkTree-style Next.js application backed by AWS Blocks. Every
+page has its own slug, links, appearance, analytics, public share card, and
+authenticated admin tools.
 
 ## Setup
 
@@ -11,7 +12,17 @@ npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000). The `predev` hook validates
-the entire page collection before Next.js starts.
+the source page collection before AWS Blocks starts its local backend and
+proxies Next.js through the same port.
+
+Populate the local Blocks tables explicitly when needed:
+
+```bash
+npm run seed
+```
+
+The backend also initializes the bundled development pages and analytics on
+first access when the local tables are empty.
 
 Production verification:
 
@@ -44,8 +55,8 @@ section.
 
 ## Admin Tools
 
-Start at
-[http://localhost:3000/admin/home/links](http://localhost:3000/admin/home/links).
+Start at [http://localhost:3000/admin](http://localhost:3000/admin). The app
+redirects to the signed-in user's default collection.
 
 - **Links:** edit page identity, add/remove links, set visibility, and reorder.
 - **Analytics:** page-scoped totals, chart, top links, and referrers.
@@ -53,35 +64,52 @@ Start at
   link buttons with a live preview.
 - **Share card:** preview, download a 1200x630 PNG, or copy the canonical URL.
 
-Without configuration, admin routes are open for local development. To protect
-them, copy `.env.example` to `.env.local`, set `ADMIN_PASSWORD`, and restart the
-server. The browser then prompts for HTTP Basic Auth.
+Admin routes use AWS Blocks `AuthBasic`. Open `/admin` and create the first
+local account or sign in with an existing account. Sessions use an HTTP-only
+cookie and protected service methods validate it in the Blocks API. Each
+account owns an isolated set of collections, analytics, and visit metrics;
+public collection URLs remain globally unique and readable without signing in.
 
 ## Edit Configuration Directly
 
-Admin edits persist to `src/lib/config/links.json`. Agents can also edit it:
+`src/lib/config/links.json` remains the source-controlled development seed.
+Agents can edit it and rerun the seed:
 
 1. Keep the `$schema` reference to `links.schema.json`.
 2. Add or modify a page under `pages`.
 3. Keep page slugs globally unique and link IDs unique within each page.
 4. Run `npm run validate:links`.
-5. Restart the development server.
+5. Run `npm run seed`.
 
 Each page requires `slug`, `meta`, `appearance`, and one or more `links`.
 Set a link's `enabled` field to `false` to retain it without rendering it.
 
-## Local Backend
+## AWS Blocks Backend
 
-Application code accesses local data only through interfaces in
+Application code accesses AWS Blocks only through interfaces in
 `src/lib/services/interfaces` and the registry in `src/lib/services/index.ts`.
 
-- Page configuration: `src/lib/config/links.json`
-- Page-scoped analytics: `src/lib/services/local/data/analytics.json`
-- Raw page events: `src/lib/services/local/data/visits.json`
-- Development seed: `src/lib/services/local/data/seed-data.json`
+- Backend and API: `aws-blocks/index.ts`
+- Local mock persistence: `.bb-data/`
+- Page seed: `src/lib/config/links.json`
+- Analytics seed: `src/lib/services/local/data/seed-data.json`
+- Provider adapters: `src/lib/services/blocks/`
 
-Runtime analytics and visit files are gitignored. See
-`src/lib/services/README.md` for contracts and provider migration steps.
+The local JSON service implementations remain under `src/lib/services/local/`
+as fallback documentation and are no longer registered. See
+`src/lib/services/README.md` for the provider contract.
+
+AWS workflows:
+
+```bash
+npm run sandbox
+npm run sandbox:destroy
+npm run deploy
+npm run destroy
+```
+
+Sandbox and deployment commands require configured AWS credentials. Production
+deployment includes Next.js SSR hosting through Blocks Hosting.
 
 ## Rendering
 

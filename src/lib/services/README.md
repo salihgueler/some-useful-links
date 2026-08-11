@@ -13,7 +13,12 @@ Public/Admin Server Components + Route Handlers
                v           v           v
           LinkStore  AnalyticsStore  VisitTracker
                \           |           /
-                local JSON implementations
+                  AWS Blocks adapters
+                           |
+                           v
+                    ApiNamespace RPC
+                           |
+          pages / analytics / visits DistributedTables
 ```
 
 `index.ts` is the single provider swap point. Components and routes must not
@@ -33,8 +38,11 @@ import `local/*`.
 - `createPage(page)`, `updatePage(slug, page)`, and `deletePage(slug)` persist
   page administration. The default page cannot be deleted.
 
-The local implementation reads and writes `src/lib/config/links.json`. The
-build validator checks it against `src/lib/config/links.schema.json`.
+The active Blocks implementation reads and writes the pages DistributedTable.
+Authenticated reads and writes are scoped to the current AuthBasic user.
+Public links resolve through globally unique slug reservations.
+`src/lib/config/links.json` is the development seed, and the build validator
+checks it against `src/lib/config/links.schema.json`.
 
 ### `AnalyticsStore`
 
@@ -43,7 +51,8 @@ build validator checks it against `src/lib/config/links.schema.json`.
 - `query({ pageSlug, startDate, endDate, linkId, aggregation })` returns one
   page's report, aggregated by day, week, or month.
 - `upsertDailySnapshot(pageSlug, point)` inserts or replaces a daily aggregate.
-- `resetFromSeed()` restores local development analytics.
+- `resetFromSeed()` restores bundled development analytics in the active
+  provider.
 
 `AnalyticsSummary` contains totals, trends, timeline points, top links, and
 normalized referrer percentages.
@@ -55,33 +64,29 @@ normalized referrer percentages.
 - `track(input)` writes a `page-view`, `link-click`, or `share` event.
 - `getMetrics({ pageSlug, startDate, endDate })` derives page-scoped totals,
   CTR, per-link counts, and referrers.
-- `clear()` removes local raw events.
+- `clear()` removes raw events.
 
 Every event requires `pageSlug`. Click events also require `linkId`.
 
-## Migrate to a Provider
+## Provider Registration
 
-1. Create an implementation for the interface being replaced, such as
-   `aws/link-store.aws.ts`.
-2. Preserve page slugs, page-scoped link IDs, ISO dates, event names, and
-   interface return types.
-3. Add provider resource identifiers and credentials as server-only
-   environment variables.
-4. Change only the relevant constructor import in `src/lib/services/index.ts`.
-5. Import `seed-data.json` if initial analytics history is needed.
-6. Run `npm run validate:links`, `npm run lint`, and `npm run build`.
-7. Exercise `/api/pages`, `/api/track`, and `/api/analytics`.
+`src/lib/services/index.ts` registers the three Blocks adapters. Consumers must
+continue importing from `@/lib/services`; provider-specific imports stay in
+`src/lib/services/blocks/`.
 
-## Provider Hints
+The local JSON implementations remain available for reference and fallback.
+Switching back requires changing only the constructors in the registry.
 
-- **AWS:** S3 for page configuration, DynamoDB for page-keyed events and
-  aggregates, CloudWatch for optional telemetry.
-- **GCP:** Cloud Storage, Firestore, and Cloud Functions.
-- **Azure:** Blob Storage, Cosmos DB, and Application Insights.
-- **SQL:** Postgres or MySQL with pages, links, events, daily aggregates, and
-  referrers keyed by page slug.
+## AWS Blocks Storage
 
-Use runtime identities rather than source-controlled credentials.
+- Pages use owner partitions, per-user default-page configuration records, and
+  global slug reservations for public routing.
+- Analytics records include the page owner and use an owner index for scoped
+  reset operations.
+- Visit events resolve and store the public page owner, with an owner/time
+  index for scoped metrics and clearing.
+- Administrative methods require AuthBasic and can only access the signed-in
+  user's records. Public page reads and event tracking remain unauthenticated.
 
 ## Data Expectations
 
@@ -118,13 +123,6 @@ interface SeedData {
 
 ## Local Persistence
 
-Runtime files:
-
-```text
-local/data/analytics.json
-local/data/visits.json
-```
-
-Configuration and event writes are serialized in-process to avoid lost updates.
-This is appropriate for local development and single-process demos. A
-multi-instance provider should use conditional or transactional writes.
+AWS Blocks local mocks persist under `.bb-data/`. The source-controlled JSON
+files are seed inputs only. Production tables use DynamoDB through
+`DistributedTable`; application code contains no raw AWS SDK calls.
